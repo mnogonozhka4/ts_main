@@ -1,0 +1,142 @@
+class Book {
+    public readonly id: string;
+    public readonly createdAt: Date;
+
+    constructor(
+        public title: string,
+        public author: string
+    ) {
+        this.id = this.generateId();
+        this.createdAt = new Date();
+    }
+
+    private generateId(): string {
+        return Date.now().toString(36) + Math.random().toString(36).slice(2);
+    }
+
+    public getInfo(): string {
+        return `Книга: "${this.title}", Автор: ${this.author} (ID: ${this.id})`;
+    }
+}
+
+class BookStore {
+    private books: Book[] = [];
+
+    public addBook(title: string, author: string): boolean {
+        if (this.isDuplicate(title, author)) {
+            return false;
+        }
+
+        const newBook = new Book(title, author);
+        this.books.push(newBook);
+        return true;
+    }
+
+    public getBooks(): Book[] {
+        return [...this.books];
+    }
+
+    public getCount(): number {
+        return this.books.length;
+    }
+
+    private isDuplicate(title: string, author: string): boolean {
+        return this.books.some(book => 
+            book.title === title && book.author === author
+        );
+    }
+}
+
+class BookApp {
+    private store: BookStore;
+    private titleInput: HTMLInputElement;
+    private authorInput: HTMLInputElement;
+    private addBtn: HTMLButtonElement;
+    private errorBlock: HTMLElement;
+    private countSpan: HTMLElement;
+    private listContainer: HTMLElement;
+
+    constructor() {
+        this.store = new BookStore();
+
+        const titleEl = document.getElementById('book-title');
+        const authorEl = document.getElementById('book-author');
+        const addBtnEl = document.getElementById('add-btn');
+        const errorEl = document.getElementById('error-message');
+        const countEl = document.getElementById('books-count');
+        const listEl = document.getElementById('books-list');
+
+        if (!titleEl || !authorEl || !addBtnEl || !errorEl || !countEl || !listEl) {
+            throw new Error('Не найдены необходимые элементы HTML');
+        }
+
+        this.titleInput = titleEl as HTMLInputElement;
+        this.authorInput = authorEl as HTMLInputElement;
+        this.addBtn = addBtnEl as HTMLButtonElement;
+        this.errorBlock = errorEl;
+        this.countSpan = countEl;
+        this.listContainer = listEl;
+
+        this.addBtn.addEventListener('click', () => this.handleAddBook());
+    }
+
+    private handleAddBook(): void {
+        this.showError('');
+
+        const rawTitle = this.titleInput.value;
+        const rawAuthor = this.authorInput.value;
+
+        const title = this.normalizeString(rawTitle);
+        const author = this.normalizeString(rawAuthor);
+
+        if (!title || !author) {
+            this.showError('Пожалуйста, заполните название и автора.');
+            return;
+        }
+
+        const isSuccess = this.store.addBook(title, author);
+
+        if (isSuccess) {
+            this.titleInput.value = '';
+            this.authorInput.value = '';
+            this.render();
+        } else {
+            this.showError('Такая книга уже есть в списке.');
+        }
+    }
+
+    private normalizeString(str: string): string {
+        if (!str) return '';
+        const trimmed = str.trim();
+        return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
+    }
+
+    private showError(message: string): void {
+        this.errorBlock.textContent = message;
+        this.errorBlock.style.color = message ? 'red' : 'inherit';
+    }
+
+    private render(): void {
+        this.countSpan.textContent = String(this.store.getCount());
+        this.listContainer.innerHTML = '';
+
+        const books = this.store.getBooks();
+
+        books.forEach(book => {
+            const card = document.createElement('div');
+            card.className = 'book-card';
+            
+            card.innerHTML = `
+                <h3>${book.title}</h3>
+                <p><strong>Автор:</strong> ${book.author}</p>
+                <small>ID: ${book.id}</small>
+            `;
+
+            this.listContainer.appendChild(card);
+        });
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    new BookApp();
+});
